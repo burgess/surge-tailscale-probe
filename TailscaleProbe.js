@@ -105,6 +105,6 @@ async function main(){
     }catch(e){section.push("🔴 查询失败");}
     lines.push(section.join("\n"));
   }
-  return panel(lines.join("\n\n")+"\n\n更新："+new Date().toLocaleTimeString()+"\n点击右上角刷新按钮，主动探测节点");
+  return panel(lines.join("\n\n")+"\n\n更新："+new Date().toLocaleTimeString()+"\n点击 ↻ 主动探测");
 }
-main().then(r=>$done(r)).catch(e=>$done(panel("🔴 查询失败\n请刷新重试\n\n更新："+new Date().toLocaleTimeString()+"\n点击右上角刷新按钮，主动探测节点")));
+main().then(r=>$done(r)).catch(e=>$done(panel("🔴 查询失败\n请刷新重试\n\n更新："+new Date().toLocaleTimeString()+"\n点击 ↻ 主动探测")));
