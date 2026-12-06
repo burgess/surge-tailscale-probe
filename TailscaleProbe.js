@@ -183,11 +183,9 @@ function ageOf(seconds) {
 }
 
 function panel(content) {
-  const now = new Date();
-  const time = [now.getHours(), now.getMinutes(), now.getSeconds()].map(n => String(n).padStart(2, "0")).join(":");
   return {
     title: "Tailscale 探测",
-    content: content + "\n\n更新：" + time + "\n点击 ↻ 主动探测",
+    content: content + "\n\n点击 ↻ 主动探测",
     icon: "circle.grid.3x3.fill",
     "icon-color": "#64748B"
   };
