@@ -53,7 +53,7 @@ function pathOf(p){
   if(p.online===false)return "⚫ 离线";
   if(p.online!==true)return "⚪ 在线状态未知";
   if(p.expired)return "⚪ 在线 · 路径过期";
-  const latency=Number.isFinite(p.latencyMs)?" · "+p.latencyMs+" ms":"";
+  const latency=Number.isFinite(p.latencyMs)&&p.latencyMs>=0?" · "+p.latencyMs+" ms":" · 延迟未知";
   if(p.connectionType==="direct")return "🟢 "+(p.directAddress ? (p.directAddress.startsWith("[")?"IPv6 ":"IPv4 "):"")+"直连"+latency;
   if(p.connectionType==="relay")return "🟠 DERP "+region(p.derpRegionCode)+latency;
   if(p.connectionType==="peer-relay")return "🟡 Peer Relay"+latency;
@@ -65,119 +65,46 @@ const panel = content => ({title:"Tailscale 探测",content,icon:"circle.grid.3x
 function ageOf(seconds){
   return !Number.isFinite(seconds)||seconds<0?"未知":seconds<60?Math.floor(seconds)+"秒前":seconds<3600?Math.floor(seconds/60)+"分钟前":seconds<86400?Math.floor(seconds/3600)+"小时前":Math.floor(seconds/86400)+"天前";
 }
-function observedAfter(before,after){
-  // A changed path or recently refreshed activity is evidence, not proof
-  // that the HTTP request caused path discovery.
-  return hasPath(after) && (!hasPath(before) ||
-    before.connectionType!==after.connectionType ||
-    before.directAddress!==after.directAddress ||
-    before.derpRegionCode!==after.derpRegionCode ||
-    (Number.isFinite(before.lastActivityAgo)&&Number.isFinite(after.lastActivityAgo)&&after.lastActivityAgo<before.lastActivityAgo));
-}
 async function main(){
   const policies=await discover();
   const manual=typeof $trigger!=="undefined" && $trigger==="button";
   const started=Date.now();
   const lines=[];
-  let total=0,online=0,offline=0,direct=0,relay=0,unknown=0,errors=0;
-  let attempted=0,confirmed=0,cached=0,timeouts=0,failed=0,unconfirmed=0,skipped=0;
   for(const policy of policies){
-    lines.push("【"+policy+"】");
-    let ts;
-    try {
-      ts=await status(policy);
+    const section=["【"+policy+"】"];
+    try{
+      let ts=await status(policy);
       if(!ts || !Array.isArray(ts.peers))throw Error("无节点数据");
-    } catch(e){
-      errors++;
-      lines.push("🔴 策略查询失败",String(e.message||e),"");
-      continue;
-    }
-    const before=new Map(ts.peers.map(p=>[keyOf(p),p]));
-    const results=new Map();
-    let refreshFailed=false;
-    if(manual && Date.now()-started<10000){
-      const targets=ts.peers.filter(p=>p.online===true && ipOf(p)).slice(0,5);
-      attempted+=targets.length;
-      await Promise.all(targets.map(async p=>results.set(keyOf(p),await probe(policy,ipOf(p)))));
-      if(targets.length){
-        await sleep(1500);
-        try {
-          const next=await status(policy);
-          if(!next || !Array.isArray(next.peers))throw Error("无节点数据");
-          ts=next;
-        } catch(e){
-          errors++;
-          refreshFailed=true;
+      const results=new Map();
+      let refreshFailed=false;
+      if(manual && Date.now()-started<10000){
+        const targets=ts.peers.filter(p=>p.online===true && ipOf(p)).slice(0,5);
+        await Promise.all(targets.map(async p=>results.set(keyOf(p),await probe(policy,ipOf(p)))));
+        if(targets.length){
+          await sleep(1500);
+          try{
+            const next=await status(policy);
+            if(!next || !Array.isArray(next.peers))throw Error("无节点数据");
+            ts=next;
+          }catch(e){refreshFailed=true;}
         }
       }
-    }
-    lines.push("本机："+(ts.selfIPv4||"-"),"主 DERP："+region(ts.homeDERPRegionCode));
-    if(ts.state!=="ready")lines.push("策略状态："+(ts.state||"未知"));
-    if(refreshFailed)lines.push("🔴 探测后查询失败 · 以下为上次状态");
-    if(!ts.peers.length)lines.push("暂无可见节点");
-    for(const p of ts.peers){
-      total++;
-      if(p.online===true)online++;
-      else if(p.online===false)offline++;
-      if(hasPath(p)){
-        if(p.connectionType==="direct")direct++;
-        else relay++;
-      } else if(p.online!==false)unknown++;
-      const path=pathOf(p);
-      let mark=path.split(" ")[0];
-      const detail=path.slice(mark.length).trim();
-      let outcome="";
-      if(manual){
+      if(ts.state!=="ready")section.push("策略状态："+(ts.state||"未知"));
+      if(refreshFailed)section.push("🔴 查询失败（以下为探测前状态）");
+      if(!ts.peers.length)section.push("暂无可见节点");
+      for(const p of ts.peers){
+        const path=pathOf(p);
+        let mark=path.split(" ")[0];
+        const detail=path.slice(mark.length).trim();
         const r=results.get(keyOf(p));
-        if(!r){
-          skipped++;
-          outcome=p.online===false?"跳过 · 离线":"跳过 · 未发起";
-        } else if(refreshFailed){
-          unconfirmed++;
-          outcome="状态查询失败";
-        } else if(observedAfter(before.get(keyOf(p)),p)){
-          confirmed++;
-          outcome="已观察到路径更新";
-        } else if(hasPath(p)){
-          cached++;
-          outcome="已有有效路径 · 本次未确认更新";
-        } else if(r.kind==="timeout"){
-          timeouts++;
-          mark="🔴";
-          outcome="请求超时 · 路径未确认";
-        } else if(r.kind==="error"){
-          failed++;
-          mark="🔴";
-          outcome="请求失败 · 路径未确认";
-        } else {
-          unconfirmed++;
-          outcome="路径未确认";
-        }
+        const failed=!refreshFailed && r && (r.kind==="timeout" || r.kind==="error") && !hasPath(p);
+        if(failed)mark="🔴";
+        section.push("",mark+" "+nameOf(p)+" · "+displayIP(p),detail,"最近活动："+ageOf(p.lastActivityAgo));
+        if(failed)section.push("探测失败");
       }
-      lines.push("",mark+" "+nameOf(p)+" · "+displayIP(p),detail,"最近活动："+ageOf(p.lastActivityAgo));
-      if(manual)lines.push("探测："+outcome);
-    }
-    // Account for peers that disappeared from the post-probe snapshot.
-    if(manual){
-      const visible=new Set(ts.peers.map(keyOf));
-      for(const [key,r] of results){
-        if(visible.has(key))continue;
-        unconfirmed++;
-        const p=before.get(key);
-        lines.push("","⚪ "+nameOf(p)+" · "+displayIP(p),"节点不在最新列表","最近活动："+ageOf(p.lastActivityAgo),"探测：路径未确认");
-      }
-    }
-    lines.push("");
+    }catch(e){section.push("🔴 查询失败");}
+    lines.push(section.join("\n"));
   }
-  if(manual){
-    lines.push("【本次探测】","已尝试 "+attempted+" · 跳过 "+skipped,
-      "路径更新 "+confirmed+" · 已有路径 "+cached,
-      "超时 "+timeouts+" · 请求失败 "+failed+" · 未确认 "+unconfirmed,
-      "耗时 "+((Date.now()-started)/1000).toFixed(1)+" 秒");
-  }else lines.push("↻ 手动刷新尝试探测");
-  lines.push("更新："+new Date().toLocaleTimeString());
-  const summary=["节点 "+total+" 个","在线 "+online+" · 离线 "+offline+(total-online-offline?" · 未知 "+(total-online-offline):""),"直连 "+direct+" · 中继 "+relay+" · 待确认 "+unknown];
-  if(errors)summary.push("策略查询异常 "+errors+" 个");
-  return panel(summary.join("\n")+"\n\n"+lines.join("\n"));
+  return panel(lines.join("\n\n")+"\n\n更新："+new Date().toLocaleTimeString());
 }
-main().then(r=>$done(r)).catch(e=>$done(panel("🔴 查询失败\n"+String(e.message||e)+"\n\n请刷新重试\n更新："+new Date().toLocaleTimeString())));
+main().then(r=>$done(r)).catch(e=>$done(panel("🔴 查询失败\n请刷新重试\n\n更新："+new Date().toLocaleTimeString())));
