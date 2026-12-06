@@ -16,7 +16,8 @@
 在 Surge 模块设置中导入以下远程模块并启用：
 
 ```
-https://raw.githubusercontent.com/burgess/tailscale-panel/main/TailscaleProbe.sgmodule
+https://fastly.jsdelivr.net/gh/burgess/surge-tailscale-probe@main/TailscaleProbe.sgmodule
+https://cdn.jsdelivr.net/gh/burgess/surge-tailscale-probe@main/TailscaleProbe.sgmodule
 ```
 
 在策略选择页查看信息面板。需要支持 MCP 和信息面板的较新 Surge 版本及相应功能权益。模块自动设置 `http-api-mcp = true`，不必手动修改主配置。不要将管理接口暴露给不可信网络；模块不会配置外部监听。
