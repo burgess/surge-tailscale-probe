@@ -3,6 +3,7 @@ const CONCURRENCY = 5;
 const REQUEST_MS = 3500;
 const API_MS = 4000;
 const RUN_MS = 48000;
+const PASSIVE_MS = 12000;
 const POLL_MS = 1200;
 const PATH_TYPES = ["direct", "relay", "peer-relay"];
 const REGIONS = {
@@ -23,6 +24,7 @@ const log = (where, error) => console.log("[Tailscale Probe] " + where + ": " + 
 const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const byName = (a, b) => compare(a.toLowerCase(), b.toLowerCase()) || compare(a, b);
 const nameOf = p => String(p.name || "未知节点").split(".")[0];
+const nodeLine = (p, mark) => { const name = nameOf(p), ip = displayIP(p); return name.length + ip.length > 35 ? [mark + " " + name, ip] : [mark + " " + name + " · " + ip]; };
 const keyOf = p => p.stableID || p.name || displayIP(p);
 
 function bounded(ms, invoke) {
@@ -66,13 +68,13 @@ async function rpc(name, args, ms) {
 async function status(policy, ms = API_MS) {
   const result = await rpc("get_proxy_runtime_status", { policy }, ms);
   const ts = result.tailscale;
-  if (!ts || !Array.isArray(ts.peers)) throw new Error("peer list missing");
+  if (!ts || !Array.isArray(ts.peers) || ts.peers.some(p => !p || typeof p !== "object" || Array.isArray(p))) throw new Error("peer list missing");
   return ts;
 }
 
 // Accept only Tailscale CGNAT IPv4 or Tailscale ULA IPv6 addresses.
 // The endpoint is the peer's virtual address, never its public endpoint.
-function ipOf(p) {
+function addressesOf(p) {
   const addresses = Array.isArray(p.addresses) ? p.addresses.filter(x => typeof x === "string") : [];
   const v4 = addresses.find(x => {
     if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(x)) return false;
@@ -80,14 +82,15 @@ function ipOf(p) {
     return octets.every(n => n <= 255) && octets[0] === 100 && octets[1] >= 64 && octets[1] <= 127;
   });
   const v6 = addresses.find(x => /^fd7a:115c:a1e0:[0-9a-f:]+$/i.test(x));
-  return v4 || v6;
+  return [v4, v6].filter(Boolean);
 }
+const ipOf = p => addressesOf(p)[0];
 const displayIP = p => ipOf(p) || (Array.isArray(p.addresses) && p.addresses[0]) || "-";
 
-async function probe(policy, ip) {
+async function probe(policy, ip, deadline) {
   const host = ip.includes(":") ? "[" + ip + "]" : ip;
   try {
-    await bounded(REQUEST_MS, done => {
+    await bounded(Math.min(REQUEST_MS, Math.max(1, deadline - Date.now())), done => {
       $httpClient.head({
         url: "http://" + host + "/", policy, timeout: 3, "auto-redirect": false
       }, (error, response) => {
@@ -100,6 +103,14 @@ async function probe(policy, ip) {
     log("probe " + policy + "/" + ip, error);
     return false;
   }
+}
+
+async function probePeer(policy, peer, deadline) {
+  for (const ip of addressesOf(peer)) {
+    if (Date.now() >= deadline) break;
+    if (await probe(policy, ip, deadline)) return true;
+  }
+  return false;
 }
 
 // Bounded concurrency across all policies, not just the first five peers.
@@ -115,31 +126,20 @@ async function pool(items, worker, deadline = Infinity) {
 }
 
 async function discover(deadline) {
-  const raw = await api("GET", "/v1/policies");
-  const names = new Set();
-  function collect(value) {
-    if (Array.isArray(value)) {
-      value.forEach(x => typeof x === "string" ? names.add(x) : collect(x));
-      return;
-    }
-    if (!value || typeof value !== "object") return;
-    if (typeof value.name === "string") { names.add(value.name); return; }
-    if (typeof value.policy === "string") { names.add(value.policy); return; }
-    for (const [key, item] of Object.entries(value)) {
-      if (typeof item === "string") names.add(key);
-      else if (Array.isArray(item)) collect(item);
-      else if (item && typeof item === "object") {
-        if (item.type || item.lineHash || item.hash) names.add(key);
-        else collect(item);
-      }
-    }
+  const raw = await api("GET", "/v1/policies", null, Math.min(API_MS, Math.max(1, deadline - Date.now())));
+  // Official response: { proxies: [...], "policy-groups": [...] }.
+  // Keep support for the previously tested plain array form.
+  const list = Array.isArray(raw) ? raw : raw && raw.proxies;
+  if (!Array.isArray(list) || list.some(x => typeof x !== "string" || !x.trim())) {
+    throw new Error("invalid proxy policy list");
   }
-  collect(raw);
+  const names = new Set(list);
   const found = [];
   let errors = 0, checked = 0;
   await pool(Array.from(names), async policy => {
     try {
-      const detail = await api("GET", "/v1/policies/detail?policy_name=" + encodeURIComponent(policy));
+      const detail = await api("GET", "/v1/policies/detail?policy_name=" + encodeURIComponent(policy), null, Math.min(API_MS, Math.max(1, deadline - Date.now())));
+      if (typeof detail[policy] !== "string") throw new Error("policy detail missing");
       if (typeof detail[policy] === "string" && /=\s*tailscale\s*(,|$)/i.test(detail[policy])) found.push(policy);
     } catch (error) {
       errors++;
@@ -154,8 +154,8 @@ const hasPath = p => p.online === true && p.expired === false && PATH_TYPES.incl
 function regionOf(p) {
   const code = String(p.derpRegionCode || "").toLowerCase();
   // Custom regions can reuse a known region code.
-  if (Number(p.derpRegionID) >= 900) return "🌐 " + (code || p.derpRegionID);
-  return REGIONS[code] || "🌐 " + (code || p.derpRegionID || "未知");
+  if (Number(p.derpRegionID) >= 900 && Number(p.derpRegionID) <= 999) return "🌐 " + (code || p.derpRegionID);
+  return Object.prototype.hasOwnProperty.call(REGIONS, code) ? REGIONS[code] : "🌐 " + (code || p.derpRegionID || "未知");
 }
 
 function pathOf(p) {
@@ -192,14 +192,14 @@ function panel(content) {
 }
 
 async function main() {
-  const deadline = Date.now() + RUN_MS;
   const manual = typeof $trigger !== "undefined" && $trigger === "button";
-  const discovery = await discover(deadline - 10000);
+  const deadline = Date.now() + (manual ? RUN_MS : PASSIVE_MS);
+  const discovery = await discover(deadline - (manual ? 10000 : 4500));
   const groups = discovery.policies.map(policy => ({ policy, results: new Map() }));
   await pool(groups, async group => {
-    try { group.ts = await status(group.policy); }
+    try { group.ts = await status(group.policy, Math.min(API_MS, Math.max(1, deadline - Date.now()))); }
     catch (error) { log("status " + group.policy, error); }
-  }, deadline - 8000);
+  }, deadline - (manual ? 8000 : 250));
 
   if (manual) {
     const jobs = [];
@@ -214,7 +214,7 @@ async function main() {
       index++;
     }
     await pool(jobs, async ({group, peer}) => {
-      group.results.set(keyOf(peer), await probe(group.policy, ipOf(peer)));
+      group.results.set(keyOf(peer), await probePeer(group.policy, peer, deadline - 11000));
     }, deadline - 11000);
 
     const active = groups.filter(g => g.results.size);
@@ -233,6 +233,7 @@ async function main() {
             log("post-probe status " + group.policy, error);
           }
         }, deadline - 1000);
+        if (active.every(g => g.refreshed && !g.refreshFailed && [...g.results.keys()].every(key => g.ts.peers.some(p => keyOf(p) === key && hasPath(p) && p.connectionType === "direct")))) break;
       }
     }
   }
@@ -256,7 +257,7 @@ async function main() {
         const attempted = group.results.has(keyOf(p));
         const failed = !stale && attempted && group.results.get(keyOf(p)) === false && !hasPath(p) && p.online !== false;
         if (failed) mark = "🔴";
-        lines.push("", mark + " " + nameOf(p) + " · " + displayIP(p), detail, "最近活动：" + ageOf(p.lastActivityAgo));
+        lines.push("", ...nodeLine(p, mark), detail, "最近活动：" + ageOf(p.lastActivityAgo));
         if (failed) lines.push("探测失败");
         if (manual && p.online === true && !attempted) lines.push("本次未探测");
       }
