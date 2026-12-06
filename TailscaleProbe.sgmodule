@@ -1,5 +1,5 @@
-#!name=Tailscale Panel
-#!desc=Local Tailscale peer status and experimental manual connection probing
+#!name=Tailscale Probe
+#!desc=Monitor Tailscale peers, direct connections, DERP relays and latency. Experimental on-demand peer probing.
 #!version=0.2.0
 #!category=Network
 #!homepage=https://github.com/burgess/surge-tailscale-probe
@@ -8,7 +8,7 @@
 http-api-mcp = true
 
 [Panel]
-TailscalePanel = title="Tailscale Panel", content="Loading...", script-name=TailscalePanel, update-interval=5
+TailscalePanel = title="Tailscale Probe", content="Loading...", script-name=TailscalePanel, update-interval=5
 
 [Script]
 TailscalePanel = type=generic, script-path=https://fastly.jsdelivr.net/gh/burgess/surge-tailscale-probe@main/TailscaleProbe.js, timeout=30
