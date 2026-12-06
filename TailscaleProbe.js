@@ -1,4 +1,4 @@
-// Surge Tailscale Probe — local status and experimental on-demand probing.
+// Surge Tailscale Probe — local status and on-demand probing.
 const rpc = (name, args = {}) => new Promise((resolve,reject) => {
   $httpAPI("POST","/v1/mcp",{jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}},r=>{
     try {
@@ -65,7 +65,7 @@ async function main(){
       let ts=await status(policy);
       if(!ts || !Array.isArray(ts.peers))throw Error("无节点数据");
       const attempted=new Set();
-      // Bounded experimental probe: at most five visible online peers per policy,
+      // Bounded probe: at most five visible online peers per policy,
       // only TCP port 80; no redirects, no request body.
       if(manual && Date.now()-started<10000){
         const targets=ts.peers.filter(p=>p.online===true && ipOf(p)).slice(0,5);
@@ -90,7 +90,7 @@ async function main(){
       lines.push("");
     }catch(e){errors++;lines.push("【"+policy+"】 "+String(e.message||e),"");}
   }
-  lines.push(manual?"已尝试 "+attemptedCount+" 节点（实验性）":"↻ 手动刷新尝试探测", "更新 "+new Date().toLocaleTimeString());
+  lines.push(manual?"已尝试 "+attemptedCount+" 节点":"↻ 手动刷新尝试探测", "更新 "+new Date().toLocaleTimeString());
   const summary=["节点 "+total+" 个","在线 "+online+" · 离线 "+offline+(total-online-offline?" · 未知 "+(total-online-offline):""),"直连 "+direct+" · 中继 "+relay+(unknown?" · 待确认 "+unknown:"")];
   return {title:"Tailscale Probe",content:summary.join("\n")+"\n\n"+lines.join("\n"),...(errors?{style:"error"}:{icon:"circle.grid.3x3.fill","icon-color":"#64748B"})};
 }
