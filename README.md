@@ -2,7 +2,7 @@
 
 [简体中文](README_CN.md) · [MIT License](LICENSE)
 
-A Tailscale peer connectivity diagnostic tool for Surge. Inspect P2P direct paths, DERP relays and latency, and attempt path discovery on demand (experimental). No Tailscale API token, additional server or manually entered policy name is required.
+A Tailscale peer connectivity diagnostic tool for Surge. Inspect P2P direct paths, DERP relays and latency, and attempt path discovery on demand. No Tailscale API token, additional server or manually entered policy name is required.
 
 Unlike a device availability dashboard, this project focuses on the paths between the local Surge engine and its visible peers rather than cloud device-management data.
 
@@ -16,8 +16,8 @@ Unlike a device availability dashboard, this project focuses on the paths betwee
 
 - Discover Tailscale proxy policies automatically and display visible peers for each policy.
 - Show online/offline state, IPv4/IPv6 direct paths, DERP region, RTT, expired paths and recent activity.
-- Display the local node and connected DERP regions.
-- Passive refresh by default; experimental manual refresh attempts to trigger path discovery.
+- Display the local node and home DERP region.
+- Passive refresh by default; manual refresh attempts to trigger path discovery.
 
 ## Installation
 
@@ -53,7 +53,7 @@ Manual button refresh (when Surge reports the trigger as `button`) attempts an H
 
 ## Validation and limitations
 
-Early single-policy local MCP retrieval and direct/DERP formatting were tested on Surge iOS. This repository version, automatic discovery, module installation, trigger detection, and active probing have not yet been tested on-device. Peer Relay naming is not implemented; macOS and other clients are unverified. Only peers visible to Surge are listed. Panel data is text, not a live dashboard. The script uses Chinese panel labels for now.
+Local MCP retrieval, automatic policy discovery, module installation and peer status display have been tested on Surge iOS. Manual trigger detection and active probing still require on-device validation. Peer Relay naming is not implemented; macOS and other clients are unverified. Only peers visible to Surge are listed. Panel data is text, not a live dashboard. The script uses Chinese panel labels for now.
 
 The runtime query is local; manual probing sends traffic to your own visible peers. Installing the remote module downloads its script from GitHub. No telemetry is implemented. The module enables a powerful management API, so review the code and disable the module when not needed.
 
