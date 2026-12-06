@@ -23,7 +23,15 @@ Unlike a device availability dashboard, this project focuses on the paths betwee
 
 Import this remote module in Surge's module settings and enable it:
 
-**Fastly CDN (primary):**
+**GitHub Raw (recommended during development):**
+
+```
+https://raw.githubusercontent.com/burgess/surge-tailscale-probe/main/TailscaleProbe.sgmodule
+```
+
+During development, the module and script use GitHub Raw to reduce CDN caching delays. GitHub Raw and Surge may still cache resources; refresh external resources after updates.
+
+**Fastly CDN (alternative):**
 
 ```
 https://fastly.jsdelivr.net/gh/burgess/surge-tailscale-probe@main/TailscaleProbe.sgmodule
