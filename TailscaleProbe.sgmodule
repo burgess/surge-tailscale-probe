@@ -1,6 +1,6 @@
 #!name=Tailscale Probe
 #!desc=Monitor Tailscale peers, direct connections, DERP relays and latency. On-demand peer probing.
-#!version=0.2.11
+#!version=0.3.0
 #!category=Network
 #!homepage=https://github.com/burgess/surge-tailscale-probe
 
@@ -11,4 +11,4 @@ http-api-mcp = true
 TailscalePanel = title="Tailscale 探测", content="正在加载...", icon=circle.grid.3x3.fill, icon-color=#64748B, script-name=TailscalePanel, update-interval=1
 
 [Script]
-TailscalePanel = type=generic, script-path=https://raw.githubusercontent.com/burgess/surge-tailscale-probe/main/TailscaleProbe.js, timeout=30
+TailscalePanel = type=generic, script-path=https://raw.githubusercontent.com/burgess/surge-tailscale-probe/main/TailscaleProbe.js, timeout=60
