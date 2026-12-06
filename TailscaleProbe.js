@@ -56,7 +56,7 @@ function pathOf(p){
   const latency=Number.isFinite(p.latencyMs)&&p.latencyMs>=0?" · "+p.latencyMs+" ms":" · 延迟未知";
   if(p.connectionType==="direct")return "🟢 "+(p.directAddress ? (p.directAddress.startsWith("[")?"IPv6 ":"IPv4 "):"")+"直连"+latency;
   if(p.connectionType==="relay")return "🟠 DERP "+region(p.derpRegionCode)+latency;
-  if(p.connectionType==="peer-relay")return "🟡 Peer Relay"+latency;
+  if(p.connectionType==="peer-relay")return "🔵 Peer Relay"+latency;
   return "⚪ 未确认";
 }
 const keyOf = p => p.stableID || p.name || displayIP(p);
