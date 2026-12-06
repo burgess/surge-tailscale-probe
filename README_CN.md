@@ -2,7 +2,7 @@
 
 [English](README.md) · [MIT 许可证](LICENSE)
 
-面向 Surge 的 Tailscale 节点连接诊断工具。查看 P2P 直连、DERP 中继及延迟，并通过手动刷新尝试触发节点路径发现（实验性）。无需 Tailscale API Token、额外服务器或手动输入策略名称。
+面向 Surge 的 Tailscale 节点连接诊断工具。查看 P2P 直连、DERP 中继及延迟，并通过手动刷新尝试触发节点路径发现。无需 Tailscale API Token、额外服务器或手动输入策略名称。
 
 与普通在线状态面板不同，本项目关注 Surge 本机与各个可见节点之间的实际连接路径，而非云端设备管理数据。
 
@@ -16,7 +16,7 @@
 
 - 自动发现 Tailscale 策略，按策略显示可见节点。
 - 显示在线、离线、IPv4/IPv6 直连、DERP 区域、延迟、路径过期及最近活动。
-- 显示本机信息与已连接的 DERP 区域。
+- 显示本机信息与主 DERP 区域。
 - 默认被动查询，手动刷新尝试触发连接路径发现。
 
 ## 安装
@@ -53,7 +53,7 @@ https://cdn.jsdelivr.net/gh/burgess/surge-tailscale-probe@main/TailscaleProbe.sg
 
 ## 验证状态
 
-早期单策略 MCP 查询及直连/DERP 格式化已在 Surge iOS 实机验证。本仓库版本的自动发现、模块安装、手动触发识别及主动探测尚未实机验证。Peer Relay 的具体中继节点名称尚未实现；macOS 和其他客户端未验证。仅显示 Surge 可见的节点。
+本地 MCP 查询、自动策略发现、模块安装和节点状态显示已在 Surge iOS 实机验证。手动触发识别及主动探测仍需实机验证。Peer Relay 的具体中继节点名称尚未实现；macOS 和其他客户端未验证。仅显示 Surge 可见的节点。
 
 状态查询在本地执行；手动探测会向自己的可见节点发送流量。远程安装会从 GitHub 下载脚本。代码不包含遥测。由于模块启用了高权限管理接口，请审阅代码，不使用时可禁用模块。
 
