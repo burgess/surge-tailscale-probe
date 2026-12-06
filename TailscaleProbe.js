@@ -1,0 +1,90 @@
+// Tailscale Panel for Surge. No external API or credentials.
+const rpc = (name, args = {}) => new Promise((resolve,reject) => {
+  $httpAPI("POST","/v1/mcp",{jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}},r=>{
+    try {
+      if (!r || r.error || !r.result || r.result.isError) throw Error(JSON.stringify(r && (r.error || r.result)));
+      resolve(JSON.parse(r.result.content.find(x=>x.type==="text").text));
+    } catch(e){reject(e);}
+  });
+});
+const api = (path) => new Promise(resolve=>$httpAPI("GET",path,null,resolve));
+const sleep = ms => new Promise(resolve=>setTimeout(resolve,ms));
+const status = async policy => (await rpc("get_proxy_runtime_status",{policy})).tailscale;
+const regions={tok:"东京",hkg:"香港",sin:"新加坡",syd:"悉尼",sfo:"旧金山",lax:"洛杉矶",sea:"西雅图",fra:"法兰克福",lhr:"伦敦",nyc:"纽约"};
+const region = code => regions[code] || code || "未知";
+const nameOf = p => (p.name || "未知节点").split(".")[0];
+const ipOf = p => (p.addresses || []).find(x=>/^100\./.test(x));
+const probe = (policy,ip) => new Promise(resolve=>{
+  $httpClient.head({url:"http://"+ip+"/",policy,timeout:3,"auto-redirect":false},()=>resolve());
+});
+async function discover(){
+  const raw=await api("/v1/policies");
+  if(!raw || typeof raw!=="object" || raw.error) throw Error("无法读取策略列表");
+  // Accept policy maps, arrays of names, and named records.
+  const names=new Set();
+  function collect(v){
+    if(Array.isArray(v)) {v.forEach(x=>{if(typeof x==="string")names.add(x);else collect(x);});return;}
+    if(!v || typeof v!=="object")return;
+    if(typeof v.name==="string"){names.add(v.name);return;}
+    if(typeof v.policy==="string"){names.add(v.policy);return;}
+    for(const [k,x] of Object.entries(v)){
+      if(typeof x==="string") names.add(k);
+      else if(Array.isArray(x)) collect(x);
+      else if(x && typeof x==="object"){if(x.type || x.lineHash || x.hash)names.add(k);else collect(x);}
+    }
+  }
+  collect(raw);
+  const found=[];
+  for(const policy of names){
+    const detail=await api("/v1/policies/detail?policy_name="+encodeURIComponent(policy));
+    const line=detail && detail[policy];
+    if(typeof line==="string" && /=\s*tailscale\s*(,|$)/i.test(line))found.push(policy);
+  }
+  if(!found.length)throw Error("未发现 Tailscale 策略；请确认策略列表接口格式");
+  return found;
+}
+function pathOf(p){
+  if(p.online===false)return "⚫ 离线";
+  if(p.expired)return "⚪ 路径过期";
+  const latency=Number.isFinite(p.latencyMs)?" · "+p.latencyMs+" ms":"";
+  if(p.connectionType==="direct")return "🟢 "+(p.directAddress ? (p.directAddress.startsWith("[")?"IPv6 ":"IPv4 "):"")+"直连"+latency;
+  if(p.connectionType==="relay")return "🟠 DERP "+region(p.derpRegionCode)+latency;
+  if(p.connectionType==="peer-relay")return "🟡 Peer Relay"+latency;
+  return "⚪ 未确认";
+}
+async function main(){
+  const policies=await discover();
+  // Only a manually requested panel refresh should generate traffic.
+  const manual=typeof $trigger!=="undefined" && $trigger==="button";
+  const lines=[];let total=0,direct=0,relay=0,online=0;
+  const started=Date.now();
+  for(const policy of policies){
+    try{
+      let ts=await status(policy);
+      if(!ts || !Array.isArray(ts.peers))throw Error("无节点数据");
+      const attempted=new Set();
+      // Bounded experimental probe: at most five visible online peers per policy,
+      // only TCP port 80; no redirects, no request body.
+      if(manual && Date.now()-started<10000){
+        const targets=ts.peers.filter(p=>p.online===true && ipOf(p)).slice(0,5);
+        await Promise.all(targets.map(async p=>{attempted.add(p.stableID || p.name);await probe(policy,ipOf(p));}));
+        await sleep(1500);
+        ts=await status(policy);
+      }
+      lines.push("【"+policy+"】 "+(ts.state||"未知"),"本机："+(ts.hostname||"-")+" · "+(ts.selfIPv4||"-"),"主 DERP："+region(ts.homeDERPRegionCode));
+      for(const p of ts.peers){
+        total++; if(p.online===true)online++;
+        if(p.online===true && !p.expired){if(p.connectionType==="direct")direct++;else if(["relay","peer-relay"].includes(p.connectionType))relay++;}
+        lines.push("",nameOf(p)+" · "+(ipOf(p)||"-"),pathOf(p));
+        if(Number.isFinite(p.lastActivityAgo))lines.push("最近活动："+p.lastActivityAgo+" 秒前");
+        if(manual)lines.push(attempted.has(p.stableID||p.name)?"已尝试连接；路径为当前快照":"本轮未探测");
+      }
+      const connected=(ts.derpConnections||[]).filter(d=>d.connected).map(d=>region(d.regionCode));
+      if(connected.length)lines.push("已连接 DERP："+connected.join("、"));
+      lines.push("");
+    }catch(e){lines.push("【"+policy+"】 "+String(e.message||e),"");}
+  }
+  lines.push(manual?"实验性主动探测（最多每策略 5 节点）":"被动状态 · 手动刷新尝试探测", "更新："+new Date().toLocaleTimeString());
+  return {title:"Tailscale "+online+"/"+total+" 在线 · "+direct+" 直连 · "+relay+" 中继",content:lines.join("\n"),icon:"network",style:relay?"alert":"good"};
+}
+main().then(r=>$done(r)).catch(e=>$done({title:"Tailscale Panel",content:String(e.message||e),style:"error"}));
