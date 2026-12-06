@@ -51,7 +51,7 @@ function pathOf(p){
   const latency=Number.isFinite(p.latencyMs)?" · "+p.latencyMs+" ms":"";
   if(p.connectionType==="direct")return "🟢 "+(p.directAddress ? (p.directAddress.startsWith("[")?"IPv6 ":"IPv4 "):"")+"直连"+latency;
   if(p.connectionType==="relay")return "🟠 DERP "+region(p.derpRegionCode)+latency;
-  if(p.connectionType==="peer-relay")return "🟡 节点中继"+latency;
+  if(p.connectionType==="peer-relay")return "🟡 Peer Relay"+latency;
   return "⚪ 未确认";
 }
 async function main(){
@@ -82,8 +82,9 @@ async function main(){
         const path=pathOf(p);
         const mark=path.split(" ")[0];
         const detail=path.slice(mark.length).trim();
-        const age=Number.isFinite(p.lastActivityAgo)&&p.lastActivityAgo>=0 ? (p.lastActivityAgo<60?Math.floor(p.lastActivityAgo)+"秒":Math.floor(p.lastActivityAgo/60)+"分钟") : "";
-        lines.push("",mark+" "+nameOf(p)+" · "+displayIP(p),detail+(age?" · 活动 "+age+"前":""));
+        const seconds=p.lastActivityAgo;
+        const age=!Number.isFinite(seconds)||seconds<0?"未知":seconds<60?Math.floor(seconds)+"秒前":seconds<3600?Math.floor(seconds/60)+"分钟前":seconds<86400?Math.floor(seconds/3600)+"小时前":Math.floor(seconds/86400)+"天前";
+        lines.push("",mark+" "+nameOf(p)+" · "+displayIP(p),detail,"最近活动："+age);
         if(manual)lines.push(attempted.has(p.stableID||p.name)?"已尝试 · 当前路径":"本轮未探测");
       }
       lines.push("");
