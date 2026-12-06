@@ -51,6 +51,10 @@ The script discovers policies via the local HTTP API and calls the local MCP too
 
 Manual button refresh (when Surge reports the trigger as `button`) attempts an HTTP HEAD request through the corresponding policy to TCP port 80 of up to five visible online peers per policy, within a bounded probing window, then reads a fresh status snapshot. No redirects or request body are used. A failed HTTP request does not establish that a peer is unreachable or cannot connect directly. A reported path may predate the probe; this is not equivalent to native per-peer Tailscale ping. No permanent direct-connectability conclusion is made.
 
+## Probe results
+
+Each peer has its own outcome: observed path update, existing path without a confirmed update, request timeout, request failure, unconfirmed path or skipped. HTTP request failures are only highlighted as peer errors when no valid path is reported. Failed policy queries are isolated. If the post-probe query fails, the previous snapshot is explicitly labeled. The panel reports counts and elapsed time; its main icon remains fixed.
+
 ## Validation and limitations
 
 Local MCP retrieval, automatic policy discovery, module installation and peer status display have been tested on Surge iOS. Manual trigger detection and active probing still require on-device validation. Peer Relay naming is not implemented; macOS and other clients are unverified. Only peers visible to Surge are listed. Panel data is text, not a live dashboard. The script uses Chinese panel labels for now.
