@@ -16,7 +16,8 @@ A local Tailscale peer status panel for Surge, with experimental on-demand conne
 Import this remote module in Surge's module settings and enable it:
 
 ```
-https://raw.githubusercontent.com/burgess/tailscale-panel/main/TailscaleProbe.sgmodule
+https://fastly.jsdelivr.net/gh/burgess/surge-tailscale-probe@main/TailscaleProbe.sgmodule
+https://cdn.jsdelivr.net/gh/burgess/surge-tailscale-probe@main/TailscaleProbe.sgmodule
 ```
 
 Open the policy selection information panel. Keep Surge running. A recent Surge version with MCP and information panel support (and applicable feature entitlement) is required. The module enables `http-api-mcp = true` itself. Do not expose the management API to untrusted networks; this module does not configure an external listener.
