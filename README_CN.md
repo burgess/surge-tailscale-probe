@@ -1,8 +1,16 @@
-# Tailscale Panel
+# Surge Tailscale Probe
 
 [English](README.md) · [MIT 许可证](LICENSE)
 
-面向 Surge 的 Tailscale 本地节点状态面板，提供实验性手动连接探测，无需 Tailscale API Token、额外服务器或手动输入策略名称。
+面向 Surge 的 Tailscale 节点连接诊断工具。查看 P2P 直连、DERP 中继及延迟，并通过手动刷新尝试触发节点路径发现（实验性）。无需 Tailscale API Token、额外服务器或手动输入策略名称。
+
+与普通在线状态面板不同，本项目关注 Surge 本机与各个可见节点之间的实际连接路径，而非云端设备管理数据。
+
+## 使用方式
+
+- 普通刷新：读取当前连接状态，不主动探测。
+- 手动刷新：尝试触发节点连接并重新查询路径，尚待实机验证。
+- 路径过期或未知时，不将其判定为无法直连。
 
 ## 功能
 
@@ -15,8 +23,15 @@
 
 在 Surge 模块设置中导入以下远程模块并启用：
 
+**Fastly CDN（推荐）：**
+
 ```
 https://fastly.jsdelivr.net/gh/burgess/surge-tailscale-probe@main/TailscaleProbe.sgmodule
+```
+
+**备用安装地址（任选其一，无需重复安装）：**
+
+```
 https://cdn.jsdelivr.net/gh/burgess/surge-tailscale-probe@main/TailscaleProbe.sgmodule
 ```
 
