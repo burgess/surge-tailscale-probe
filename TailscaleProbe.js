@@ -58,7 +58,7 @@ async function main(){
   const policies=await discover();
   // Only a manually requested panel refresh should generate traffic.
   const manual=typeof $trigger!=="undefined" && $trigger==="button";
-  const lines=[];let total=0,direct=0,relay=0,online=0,unknown=0,errors=0,attemptedCount=0;
+  const lines=[];let total=0,direct=0,relay=0,online=0,offline=0,unknown=0,errors=0,attemptedCount=0;
   const started=Date.now();
   for(const policy of policies){
     try{
@@ -76,7 +76,7 @@ async function main(){
       }
       lines.push("【"+policy+"】"+(ts.state==="ready"?"":" · "+(ts.state||"未知")),"本机 "+(ts.selfIPv4||"-"),"主 DERP "+region(ts.homeDERPRegionCode));
       for(const p of ts.peers){
-        total++; if(p.online===true)online++;
+        total++; if(p.online===true)online++; else if(p.online===false)offline++;
         if(p.online===true && !p.expired){if(p.connectionType==="direct")direct++;else if(["relay","peer-relay"].includes(p.connectionType))relay++;}
         if(p.online!==false && (p.online!==true || p.expired || !["direct","relay","peer-relay"].includes(p.connectionType)))unknown++;
         const path=pathOf(p);
@@ -91,6 +91,7 @@ async function main(){
     }catch(e){errors++;lines.push("【"+policy+"】 "+String(e.message||e),"");}
   }
   lines.push(manual?"已尝试 "+attemptedCount+" 节点（实验性）":"↻ 手动刷新尝试探测", "更新 "+new Date().toLocaleTimeString());
-  return {title:"TS "+online+"/"+total+" 在线 · "+direct+" 直连 · "+relay+" 中继"+(unknown?" · "+unknown+" 待确认":""),content:lines.join("\n"),icon:"network",style:errors||(!online&&total)?"error":relay||unknown?"alert":"good"};
+  const summary=["节点 "+total+" 个","在线 "+online+" · 离线 "+offline+(total-online-offline?" · 未知 "+(total-online-offline):""),"直连 "+direct+" · 中继 "+relay+(unknown?" · 待确认 "+unknown:"")];
+  return {title:"Tailscale Probe",content:summary.join("\n")+"\n\n"+lines.join("\n"),...(errors?{style:"error"}:{icon:"circle.grid.3x3.fill","icon-color":"#64748B"})};
 }
 main().then(r=>$done(r)).catch(e=>$done({title:"Tailscale Probe",content:String(e.message||e),style:"error"}));
