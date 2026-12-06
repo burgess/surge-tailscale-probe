@@ -1,4 +1,4 @@
-// Tailscale Panel for Surge. No external API or credentials.
+// Surge Tailscale Probe — local status and experimental on-demand probing.
 const rpc = (name, args = {}) => new Promise((resolve,reject) => {
   $httpAPI("POST","/v1/mcp",{jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}},r=>{
     try {
@@ -87,4 +87,4 @@ async function main(){
   lines.push(manual?"实验性主动探测（最多每策略 5 节点）":"被动状态 · 手动刷新尝试探测", "更新："+new Date().toLocaleTimeString());
   return {title:"Tailscale "+online+"/"+total+" 在线 · "+direct+" 直连 · "+relay+" 中继",content:lines.join("\n"),icon:"network",style:relay?"alert":"good"};
 }
-main().then(r=>$done(r)).catch(e=>$done({title:"Tailscale Panel",content:String(e.message||e),style:"error"}));
+main().then(r=>$done(r)).catch(e=>$done({title:"Tailscale Probe",content:String(e.message||e),style:"error"}));
