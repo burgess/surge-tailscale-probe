@@ -92,6 +92,6 @@ async function main(){
   }
   lines.push(manual?"已尝试 "+attemptedCount+" 节点":"↻ 手动刷新尝试探测", "更新 "+new Date().toLocaleTimeString());
   const summary=["节点 "+total+" 个","在线 "+online+" · 离线 "+offline+(total-online-offline?" · 未知 "+(total-online-offline):""),"直连 "+direct+" · 中继 "+relay+(unknown?" · 待确认 "+unknown:"")];
-  return {title:"Tailscale Probe",content:summary.join("\n")+"\n\n"+lines.join("\n"),icon:"circle.grid.3x3.fill","icon-color":"#64748B"};
+  return {title:"Tailscale 探测",content:summary.join("\n")+"\n\n"+lines.join("\n"),icon:"circle.grid.3x3.fill","icon-color":"#64748B"};
 }
-main().then(r=>$done(r)).catch(e=>$done({title:"Tailscale Probe",content:"查询失败："+String(e.message||e),icon:"circle.grid.3x3.fill","icon-color":"#64748B"}));
+main().then(r=>$done(r)).catch(e=>$done({title:"Tailscale 探测",content:"查询失败："+String(e.message||e),icon:"circle.grid.3x3.fill","icon-color":"#64748B"}));
