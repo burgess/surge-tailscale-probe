@@ -2,7 +2,7 @@
 #!desc=Local Tailscale peer status and experimental manual connection probing
 #!version=0.2.0
 #!category=Network
-#!homepage=https://github.com/burgess/tailscale-panel
+#!homepage=https://github.com/burgess/surge-tailscale-probe
 
 [General]
 http-api-mcp = true
@@ -11,4 +11,4 @@ http-api-mcp = true
 TailscalePanel = title="Tailscale Panel", content="Loading...", script-name=TailscalePanel, update-interval=5
 
 [Script]
-TailscalePanel = type=generic, script-path=https://raw.githubusercontent.com/burgess/tailscale-panel/main/TailscaleProbe.js, timeout=30
+TailscalePanel = type=generic, script-path=https://fastly.jsdelivr.net/gh/burgess/surge-tailscale-probe@main/TailscaleProbe.js, timeout=30
