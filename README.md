@@ -1,8 +1,16 @@
-# Tailscale Panel
+# Surge Tailscale Probe
 
 [简体中文](README_CN.md) · [MIT License](LICENSE)
 
-A local Tailscale peer status panel for Surge, with experimental on-demand connection probing. No Tailscale API token, additional server or manually entered policy name is required.
+A Tailscale peer connectivity diagnostic tool for Surge. Inspect P2P direct paths, DERP relays and latency, and attempt path discovery on demand (experimental). No Tailscale API token, additional server or manually entered policy name is required.
+
+Unlike a device availability dashboard, this project focuses on the paths between the local Surge engine and its visible peers rather than cloud device-management data.
+
+## Usage
+
+- Ordinary refresh: read the current connection state without probing.
+- Manual refresh: attempt peer connections and read the paths again (pending on-device validation).
+- Expired or unknown paths do not mean a peer cannot connect directly.
 
 ## Features
 
@@ -15,8 +23,15 @@ A local Tailscale peer status panel for Surge, with experimental on-demand conne
 
 Import this remote module in Surge's module settings and enable it:
 
+**Fastly CDN (primary):**
+
 ```
 https://fastly.jsdelivr.net/gh/burgess/surge-tailscale-probe@main/TailscaleProbe.sgmodule
+```
+
+**Alternative URL (install only one):**
+
+```
 https://cdn.jsdelivr.net/gh/burgess/surge-tailscale-probe@main/TailscaleProbe.sgmodule
 ```
 
