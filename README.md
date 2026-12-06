@@ -6,18 +6,25 @@ A Tailscale peer connectivity diagnostic tool for Surge. Inspect P2P direct path
 
 Unlike a device availability dashboard, this project focuses on the paths between the local Surge engine and its visible peers rather than cloud device-management data.
 
+## Panel previews
+
+| Peer connection status | Peer probe failure | Policy query failure |
+| :---: | :---: | :---: |
+| <img src="docs/peer-status.svg" width="300" alt="Peer connection status"> | <img src="docs/probe-failure.svg" width="300" alt="Peer probe failure"> | <img src="docs/query-failure.svg" width="300" alt="Policy query failure"> |
+
 ## Usage
 
-- Ordinary refresh: read the current connection state without probing.
-- Manual refresh: attempt peer connections and read the paths again (pending on-device validation).
+- Open the panel: read the current connection state without probing.
+- Manual refresh: attempt peer connections and read the paths again.
 - Expired or unknown paths do not mean a peer cannot connect directly.
 
 ## Features
 
-- Discover Tailscale proxy policies automatically and display visible peers for each policy.
-- Show online/offline state, IPv4/IPv6 direct paths, DERP region, RTT, expired paths and recent activity.
-- Display each peer's name, IP, connection path, latency and last activity.
-- Passive refresh by default; manual refresh attempts to trigger path discovery.
+- Discover Tailscale policies automatically and group visible peers by policy, without manual configuration.
+- Show peer name, IP address, connection path, latency and last activity.
+- Distinguish IPv4 / IPv6 direct paths, DERP relays (region and flag), Peer Relay, expired paths and offline peers.
+- Attempt active probing on manual refresh; show a concise failure notice only when a request fails and no valid path is reported.
+- Fixed nine-dot icon and consistent layout, without statistics, stored history or scheduled background probing.
 
 ## Installation
 
@@ -53,11 +60,11 @@ Manual button refresh (when Surge reports the trigger as `button`) attempts an H
 
 ## Panel behavior
 
-Opening the panel reads the current state; manual refresh attempts connections before reading it again. Both use the same compact layout. A failed request with no valid path is labeled as a probe failure on that peer. No historical results or probe statistics are stored or displayed. The main icon remains fixed.
+Opening the panel reads the current state (`update-interval=1`); manual refresh attempts connections before reading it again. Both use the same compact layout. A failed request with no valid path is labeled as a probe failure on that peer. No historical results or probe statistics are stored or displayed. The main icon remains fixed.
 
 ## Validation and limitations
 
-Local MCP retrieval, automatic policy discovery, module installation and peer status display have been tested on Surge iOS. Manual refresh and path changes have been observed on Surge iOS; probing reliability across different nodes remains unverified. Peer Relay naming is not implemented; macOS and other clients are unverified. Only peers visible to Surge are listed. Panel data is text, not a live dashboard. The script uses Chinese panel labels for now.
+Local MCP retrieval, automatic policy discovery, module installation and peer status display have been tested on Surge iOS. Manual refresh and path changes have been observed on Surge iOS; the compact v0.2.8 panel and IPv4 direct path display have also been verified on-device. Probing reliability across different nodes remains unverified. Peer Relay naming is not implemented; macOS and other clients are unverified. Only peers visible to Surge are listed. Panel data is text, not a live dashboard. The script uses Chinese panel labels for now.
 
 The runtime query is local; manual probing sends traffic to your own visible peers. Installing the remote module downloads its script from GitHub. No telemetry is implemented. The module enables a powerful management API, so review the code and disable the module when not needed.
 
