@@ -23,7 +23,15 @@
 
 在 Surge 模块设置中导入以下远程模块并启用：
 
-**Fastly CDN（推荐）：**
+**GitHub Raw（开发测试推荐）：**
+
+```
+https://raw.githubusercontent.com/burgess/surge-tailscale-probe/main/TailscaleProbe.sgmodule
+```
+
+开发期间模块及脚本直接使用 GitHub Raw，减少 CDN 缓存影响。GitHub Raw 和 Surge 本地仍可能缓存，请更新远程资源。
+
+**Fastly CDN（备用）：**
 
 ```
 https://fastly.jsdelivr.net/gh/burgess/surge-tailscale-probe@main/TailscaleProbe.sgmodule
