@@ -16,7 +16,7 @@ Unlike a device availability dashboard, this project focuses on the paths betwee
 
 - Discover Tailscale proxy policies automatically and display visible peers for each policy.
 - Show online/offline state, IPv4/IPv6 direct paths, DERP region, RTT, expired paths and recent activity.
-- Display the local node and home DERP region.
+- Display each peer's name, IP, connection path, latency and last activity.
 - Passive refresh by default; manual refresh attempts to trigger path discovery.
 
 ## Installation
@@ -51,13 +51,13 @@ The script discovers policies via the local HTTP API and calls the local MCP too
 
 Manual button refresh (when Surge reports the trigger as `button`) attempts an HTTP HEAD request through the corresponding policy to TCP port 80 of up to five visible online peers per policy, within a bounded probing window, then reads a fresh status snapshot. No redirects or request body are used. A failed HTTP request does not establish that a peer is unreachable or cannot connect directly. A reported path may predate the probe; this is not equivalent to native per-peer Tailscale ping. No permanent direct-connectability conclusion is made.
 
-## Probe results
+## Panel behavior
 
-Each peer has its own outcome: observed path update, existing path without a confirmed update, request timeout, request failure, unconfirmed path or skipped. HTTP request failures are only highlighted as peer errors when no valid path is reported. Failed policy queries are isolated. If the post-probe query fails, the previous snapshot is explicitly labeled. The panel reports counts and elapsed time; its main icon remains fixed.
+Opening the panel reads the current state; manual refresh attempts connections before reading it again. Both use the same compact layout. A failed request with no valid path is labeled as a probe failure on that peer. No historical results or probe statistics are stored or displayed. The main icon remains fixed.
 
 ## Validation and limitations
 
-Local MCP retrieval, automatic policy discovery, module installation and peer status display have been tested on Surge iOS. Manual trigger detection and active probing still require on-device validation. Peer Relay naming is not implemented; macOS and other clients are unverified. Only peers visible to Surge are listed. Panel data is text, not a live dashboard. The script uses Chinese panel labels for now.
+Local MCP retrieval, automatic policy discovery, module installation and peer status display have been tested on Surge iOS. Manual refresh and path changes have been observed on Surge iOS; probing reliability across different nodes remains unverified. Peer Relay naming is not implemented; macOS and other clients are unverified. Only peers visible to Surge are listed. Panel data is text, not a live dashboard. The script uses Chinese panel labels for now.
 
 The runtime query is local; manual probing sends traffic to your own visible peers. Installing the remote module downloads its script from GitHub. No telemetry is implemented. The module enables a powerful management API, so review the code and disable the module when not needed.
 
