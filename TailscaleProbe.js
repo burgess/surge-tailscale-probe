@@ -10,10 +10,11 @@ const rpc = (name, args = {}) => new Promise((resolve,reject) => {
 const api = (path) => new Promise(resolve=>$httpAPI("GET",path,null,resolve));
 const sleep = ms => new Promise(resolve=>setTimeout(resolve,ms));
 const status = async policy => (await rpc("get_proxy_runtime_status",{policy})).tailscale;
-const regions={tok:"东京",hkg:"香港",sin:"新加坡",syd:"悉尼",sfo:"旧金山",lax:"洛杉矶",sea:"西雅图",fra:"法兰克福",lhr:"伦敦",nyc:"纽约"};
-const region = code => regions[code] || code || "未知";
+const regions={tok:"🇯🇵 东京",hkg:"🇭🇰 香港",sin:"🇸🇬 新加坡",syd:"🇦🇺 悉尼",sfo:"🇺🇸 旧金山",lax:"🇺🇸 洛杉矶",sea:"🇺🇸 西雅图",fra:"🇩🇪 法兰克福",lhr:"🇬🇧 伦敦",nyc:"🇺🇸 纽约",ord:"🇺🇸 芝加哥",dfw:"🇺🇸 达拉斯",ams:"🇳🇱 阿姆斯特丹",par:"🇫🇷 巴黎",blr:"🇮🇳 班加罗尔",bom:"🇮🇳 孟买",dub:"🇮🇪 都柏林",mad:"🇪🇸 马德里",waw:"🇵🇱 华沙",tor:"🇨🇦 多伦多",gru:"🇧🇷 圣保罗",jnb:"🇿🇦 约翰内斯堡"};
+const region = code => regions[code] || (code ? "🌐 "+code : "🌐 未知");
 const nameOf = p => (p.name || "未知节点").split(".")[0];
 const ipOf = p => (p.addresses || []).find(x=>/^100\./.test(x));
+const displayIP = p => ipOf(p) || (p.addresses || [])[0] || "-";
 const probe = (policy,ip) => new Promise(resolve=>{
   $httpClient.head({url:"http://"+ip+"/",policy,timeout:3,"auto-redirect":false},()=>resolve());
 });
@@ -45,18 +46,19 @@ async function discover(){
 }
 function pathOf(p){
   if(p.online===false)return "⚫ 离线";
+  if(p.online!==true)return "⚪ 在线状态未知";
   if(p.expired)return "⚪ 路径过期";
   const latency=Number.isFinite(p.latencyMs)?" · "+p.latencyMs+" ms":"";
   if(p.connectionType==="direct")return "🟢 "+(p.directAddress ? (p.directAddress.startsWith("[")?"IPv6 ":"IPv4 "):"")+"直连"+latency;
   if(p.connectionType==="relay")return "🟠 DERP "+region(p.derpRegionCode)+latency;
-  if(p.connectionType==="peer-relay")return "🟡 Peer Relay"+latency;
+  if(p.connectionType==="peer-relay")return "🟡 节点中继"+latency;
   return "⚪ 未确认";
 }
 async function main(){
   const policies=await discover();
   // Only a manually requested panel refresh should generate traffic.
   const manual=typeof $trigger!=="undefined" && $trigger==="button";
-  const lines=[];let total=0,direct=0,relay=0,online=0;
+  const lines=[];let total=0,direct=0,relay=0,online=0,unknown=0,errors=0,attemptedCount=0;
   const started=Date.now();
   for(const policy of policies){
     try{
@@ -67,24 +69,27 @@ async function main(){
       // only TCP port 80; no redirects, no request body.
       if(manual && Date.now()-started<10000){
         const targets=ts.peers.filter(p=>p.online===true && ipOf(p)).slice(0,5);
+        attemptedCount+=targets.length;
         await Promise.all(targets.map(async p=>{attempted.add(p.stableID || p.name);await probe(policy,ipOf(p));}));
         await sleep(1500);
         ts=await status(policy);
       }
-      lines.push("【"+policy+"】 "+(ts.state||"未知"),"本机："+(ts.hostname||"-")+" · "+(ts.selfIPv4||"-"),"主 DERP："+region(ts.homeDERPRegionCode));
+      lines.push("【"+policy+"】"+(ts.state==="ready"?"":" · "+(ts.state||"未知")),"本机 "+(ts.selfIPv4||"-"),"主 DERP "+region(ts.homeDERPRegionCode));
       for(const p of ts.peers){
         total++; if(p.online===true)online++;
         if(p.online===true && !p.expired){if(p.connectionType==="direct")direct++;else if(["relay","peer-relay"].includes(p.connectionType))relay++;}
-        lines.push("",nameOf(p)+" · "+(ipOf(p)||"-"),pathOf(p));
-        if(Number.isFinite(p.lastActivityAgo))lines.push("最近活动："+p.lastActivityAgo+" 秒前");
-        if(manual)lines.push(attempted.has(p.stableID||p.name)?"已尝试连接；路径为当前快照":"本轮未探测");
+        if(p.online!==false && (p.online!==true || p.expired || !["direct","relay","peer-relay"].includes(p.connectionType)))unknown++;
+        const path=pathOf(p);
+        const mark=path.split(" ")[0];
+        const detail=path.slice(mark.length).trim();
+        const age=Number.isFinite(p.lastActivityAgo)&&p.lastActivityAgo>=0 ? (p.lastActivityAgo<60?Math.floor(p.lastActivityAgo)+"秒":Math.floor(p.lastActivityAgo/60)+"分钟") : "";
+        lines.push("",mark+" "+nameOf(p)+" · "+displayIP(p),detail+(age?" · 活动 "+age+"前":""));
+        if(manual)lines.push(attempted.has(p.stableID||p.name)?"已尝试 · 当前路径":"本轮未探测");
       }
-      const connected=(ts.derpConnections||[]).filter(d=>d.connected).map(d=>region(d.regionCode));
-      if(connected.length)lines.push("已连接 DERP："+connected.join("、"));
       lines.push("");
-    }catch(e){lines.push("【"+policy+"】 "+String(e.message||e),"");}
+    }catch(e){errors++;lines.push("【"+policy+"】 "+String(e.message||e),"");}
   }
-  lines.push(manual?"实验性主动探测（最多每策略 5 节点）":"被动状态 · 手动刷新尝试探测", "更新："+new Date().toLocaleTimeString());
-  return {title:"Tailscale "+online+"/"+total+" 在线 · "+direct+" 直连 · "+relay+" 中继",content:lines.join("\n"),icon:"network",style:relay?"alert":"good"};
+  lines.push(manual?"已尝试 "+attemptedCount+" 节点（实验性）":"↻ 手动刷新尝试探测", "更新 "+new Date().toLocaleTimeString());
+  return {title:"TS "+online+"/"+total+" 在线 · "+direct+" 直连 · "+relay+" 中继"+(unknown?" · "+unknown+" 待确认":""),content:lines.join("\n"),icon:"network",style:errors||(!online&&total)?"error":relay||unknown?"alert":"good"};
 }
 main().then(r=>$done(r)).catch(e=>$done({title:"Tailscale Probe",content:String(e.message||e),style:"error"}));
