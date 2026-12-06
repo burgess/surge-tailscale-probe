@@ -1,6 +1,6 @@
 #!name=Tailscale Probe
 #!desc=Monitor Tailscale peers, direct connections, DERP relays and latency. On-demand peer probing.
-#!version=0.2.9
+#!version=0.2.10
 #!category=Network
 #!homepage=https://github.com/burgess/surge-tailscale-probe
 
